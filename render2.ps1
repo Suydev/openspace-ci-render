@@ -20,6 +20,10 @@ $cap = Start-Job -ScriptBlock {
       $i++; Start-Sleep -Seconds 30
     }
   }
+$cfg = Get-Content (Join-Path $root 'openspace.cfg') -Raw
+$cfg = $cfg -replace 'CefWebGui = \{[^}]*Enabled = true','CefWebGui = { Enabled = false'
+$cfg = $cfg -replace 'WebBrowser = \{\s*Enabled = true','WebBrowser = { Enabled = false'
+Set-Content (Join-Path $root 'openspace.cfg') $cfg
 Copy-Item trimmed.profile (Join-Path $root 'data/profiles/trimmed.profile') -Force
 Copy-Item (Join-Path $root 'openspace.cfg') out/openspace.cfg -Force -ErrorAction SilentlyContinue
 $p = Start-Process $exe.FullName -ArgumentList @('-b','-p','trimmed') -WorkingDirectory $root -RedirectStandardOutput out/run-out.txt -RedirectStandardError out/run-err.txt -PassThru -NoNewWindow
