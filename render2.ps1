@@ -20,7 +20,9 @@ $cap = Start-Job -ScriptBlock {
       $i++; Start-Sleep -Seconds 30
     }
   }
-$p = Start-Process $exe.FullName -ArgumentList @('-b') -WorkingDirectory $root -RedirectStandardOutput out/run-out.txt -RedirectStandardError out/run-err.txt -PassThru -NoNewWindow
+Copy-Item trimmed.profile (Join-Path $root 'data/profiles/trimmed.profile') -Force
+Copy-Item (Join-Path $root 'openspace.cfg') out/openspace.cfg -Force -ErrorAction SilentlyContinue
+$p = Start-Process $exe.FullName -ArgumentList @('-b','-p','trimmed') -WorkingDirectory $root -RedirectStandardOutput out/run-out.txt -RedirectStandardError out/run-err.txt -PassThru -NoNewWindow
 # wait for API port (asset sync can take minutes on llvmpipe runner)
 $deadline = (Get-Date).AddMinutes(12); $up = $false
 while ((Get-Date) -lt $deadline -and -not $p.HasExited) {
@@ -32,7 +34,7 @@ while ((Get-Date) -lt $deadline -and -not $p.HasExited) {
   if ($up) { break }
 }
 if ($up) {
-  Start-Sleep -Seconds 1500
+  Start-Sleep -Seconds 900
   python drive.py 2>&1 | Tee-Object out/drive-stdout.txt
   Stop-Job $cap -ErrorAction SilentlyContinue; Remove-Job $cap -Force -ErrorAction SilentlyContinue
   "drive exit: $LASTEXITCODE" | Tee-Object -Append out/result.txt
@@ -42,7 +44,7 @@ if (-not $p.HasExited) { $p.Kill() }
 Get-ChildItem $root -Recurse -Include *.png,*.jpg -ErrorAction SilentlyContinue |
   Where-Object { $_.FullName -match 'screenshot' } |
   Sort-Object LastWriteTime | ForEach-Object { "$($_.LastWriteTime) $($_.Length) $($_.FullName)" } | Tee-Object out/screenshots.txt
-Copy-Item (Join-Path $root 'log') out/oslog -Recurse -Force -ErrorAction SilentlyContinue
+Copy-Item (Join-Path $root 'logs') out/oslog -Recurse -Force -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $root 'data/profiles/default.profile') out/default.profile -Force -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $root 'user/screenshots') out/screenshots -Recurse -Force -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $root 'screenshots') out/screenshots2 -Recurse -Force -ErrorAction SilentlyContinue
