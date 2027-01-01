@@ -17,7 +17,7 @@ while ((Get-Date) -lt $deadline -and -not $p.HasExited) {
   if ($up) { break }
 }
 if ($up) {
-  Start-Sleep -Seconds 60
+  Start-Sleep -Seconds 420
   python drive.py 2>&1 | Tee-Object out/drive-stdout.txt
   "drive exit: $LASTEXITCODE" | Tee-Object -Append out/result.txt
 } else { "API NEVER UP exited=$($p.HasExited)" | Tee-Object -Append out/result.txt }
