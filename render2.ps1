@@ -18,7 +18,23 @@ while ((Get-Date) -lt $deadline -and -not $p.HasExited) {
 }
 if ($up) {
   Start-Sleep -Seconds 420
+  $cap = Start-Job -ScriptBlock {
+    Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+    New-Item -ItemType Directory -Force out/desktop | Out-Null
+    $i=0
+    while ($true) {
+      try {
+        $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds
+        $bmp=New-Object Drawing.Bitmap $b.Width,$b.Height
+        $g=[Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size)
+        $bmp.Save((Join-Path (Get-Location) ("out/desktop/{0:D3}.png" -f $i)),[Drawing.Imaging.ImageFormat]::Png)
+        $g.Dispose(); $bmp.Dispose()
+      } catch {}
+      $i++; Start-Sleep -Seconds 20
+    }
+  }
   python drive.py 2>&1 | Tee-Object out/drive-stdout.txt
+  Stop-Job $cap -ErrorAction SilentlyContinue; Remove-Job $cap -Force -ErrorAction SilentlyContinue
   "drive exit: $LASTEXITCODE" | Tee-Object -Append out/result.txt
 } else { "API NEVER UP exited=$($p.HasExited)" | Tee-Object -Append out/result.txt }
 Start-Sleep -Seconds 10
