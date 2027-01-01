@@ -1,0 +1,50 @@
+name: OpenSpace Windows CI render probe
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/openspace-windows.yml', 'render.ps1']
+permissions:
+  contents: read
+jobs:
+  openspace:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Runner specs
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_Processor | Select Name,NumberOfCores,NumberOfLogicalProcessors | Format-List
+          Get-CimInstance Win32_ComputerSystem | Select TotalPhysicalMemory | Format-List
+          Get-PSDrive C | Format-List
+          Get-CimInstance Win32_VideoController | Select Name,DriverVersion | Format-List
+      - name: Download OpenSpace v0.22.1 minimal + Mesa llvmpipe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          curl.exe -L --retry 5 -o openspace.zip "https://liu-se.cdn.openspaceproject.com/releases/0.22.1/OpenSpace-0.22.1_minimal.zip"
+          curl.exe -L --retry 5 -o mesa.7z "https://github.com/pal1000/mesa-dist-win/releases/download/26.3.1/mesa3d-26.3.1-release-msvc.7z"
+          Get-Item openspace.zip,mesa.7z | Select Name,Length
+          Expand-Archive openspace.zip -DestinationPath openspace_pkg
+          7z.exe x mesa.7z -omesa_pkg x64/opengl32.dll x64/libgallium_wgl.dll x64/libglapi.dll -y | Out-Null
+          Get-ChildItem openspace_pkg -Depth 2 | Select -First 80 FullName
+          Get-PSDrive C | Format-List
+      - name: Probe + render attempt
+        shell: pwsh
+        env:
+          GALLIUM_DRIVER: llvmpipe
+          MESA_GL_VERSION_OVERRIDE: '4.6'
+          MESA_GLSL_VERSION_OVERRIDE: '460'
+          LP_NUM_THREADS: '4'
+        run: ./render.ps1
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: openspace-frames-logs
+          path: |
+            out/**
+            openspace_pkg/**/log/**
+            openspace_pkg/**/user/screenshots/**
+          if-no-files-found: warn
+          retention-days: 14
