@@ -13,7 +13,8 @@ async def main():
         except Exception as e: say("LUA FAIL", repr(e))
         await asyncio.sleep(wait)
     async def shot(name):
-        await lua("openspace.setPropertyValueSingle('RenderEngine.TakeScreenshot', nil)", 10)
+        await lua("openspace.setPropertyValueSingle('RenderEngine.TakeScreenshot', nil)", 5)
+        await lua("if openspace.takeScreenshot then openspace.takeScreenshot() end", 10)
         say("SHOT", name)
     async def on_connect():
         say("connected")
