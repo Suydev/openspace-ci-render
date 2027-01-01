@@ -2,13 +2,13 @@ name: OpenSpace Windows CI render probe
 on:
   workflow_dispatch:
   push:
-    paths: ['.github/workflows/openspace-windows.yml', 'render.ps1']
+    paths: ['.github/workflows/openspace-windows.yml', 'render.ps1', 'render2.ps1', 'drive.py']
 permissions:
   contents: read
 jobs:
   openspace:
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Runner specs
@@ -29,6 +29,11 @@ jobs:
           7z.exe x mesa.7z -omesa_pkg x64/opengl32.dll x64/libgallium_wgl.dll x64/libglapi.dll -y | Out-Null
           Get-ChildItem openspace_pkg -Depth 2 | Select -First 80 FullName
           Get-PSDrive C | Format-List
+      - name: Cache OpenSpace sync data
+        uses: actions/cache@v4
+        with:
+          path: openspace_pkg/sync
+          key: openspace-sync-v1
       - name: Probe + render attempt
         shell: pwsh
         env:
@@ -36,7 +41,7 @@ jobs:
           MESA_GL_VERSION_OVERRIDE: '4.6'
           MESA_GLSL_VERSION_OVERRIDE: '460'
           LP_NUM_THREADS: '4'
-        run: ./render.ps1
+        run: ./render2.ps1
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4
