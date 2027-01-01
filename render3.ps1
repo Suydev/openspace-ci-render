@@ -14,8 +14,7 @@ $mw = Get-ChildItem (Join-Path $root 'data/assets/scene/milkyway') -Filter *.ass
   Where-Object { $_.Name -notmatch 'constellation' } | Select-Object -First 1
 $mwAsset = if ($mw) { 'scene/milkyway/' + $mw.BaseName } else { $null }
 "MW asset: $mwAsset" | Tee-Object -Append out/result.txt
-$assets = @('scene/solarsystem/planets/earth/earth')
-if ($mwAsset) { $assets += $mwAsset }
+$assets = @('scene/solarsystem/planets/earth/earth','scene/milkyway/milkyway/volume','scene/digitaluniverse/milkyway','scene/digitaluniverse/stars')
 $profile = [ordered]@{
   assets = $assets
   camera = @{ altitude=17000000.0; anchor='Earth'; latitude=58.5877; longitude=16.1924; type='goToGeo' }
@@ -61,7 +60,7 @@ while ((Get-Date) -lt $deadline -and -not $p.HasExited) {
   if ($up) { break }
 }
 if ($up) {
-  Start-Sleep -Seconds 240
+  Start-Sleep -Seconds 360
   python drive.py 2>&1 | Tee-Object out/drive-stdout.txt
   "drive exit: $LASTEXITCODE" | Tee-Object -Append out/result.txt
 } else { "API NEVER UP exited=$($p.HasExited)" | Tee-Object -Append out/result.txt }
