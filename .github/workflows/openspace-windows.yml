@@ -2,7 +2,7 @@ name: OpenSpace Windows CI render probe
 on:
   workflow_dispatch:
   push:
-    paths: ['.github/workflows/openspace-windows.yml', 'render.ps1', 'render3.ps1', 'drive.py', 'render5.ps1', 'drive2.py', 'render5.ps1']
+    paths: ['.github/workflows/openspace-windows.yml', 'render.ps1', 'render3.ps1', 'drive.py', 'render6.ps1', 'drive2.py', 'render6.ps1']
 permissions:
   contents: read
 jobs:
@@ -41,7 +41,7 @@ jobs:
           MESA_GL_VERSION_OVERRIDE: '4.6'
           MESA_GLSL_VERSION_OVERRIDE: '460'
           LP_NUM_THREADS: '4'
-        run: ./render5.ps1
+        run: ./render6.ps1
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4
