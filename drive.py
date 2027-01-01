@@ -65,8 +65,9 @@ async def main():
                 done.set()
         api.onConnect(on_connect)
         try:
-            await asyncio.wait_for(api.connect(), 30)
+            task = asyncio.create_task(api.connect())
             await asyncio.wait_for(done.wait(), 900)
+            task.cancel()
             return
         except Exception as e:
             say("port", port, "failed", repr(e))
