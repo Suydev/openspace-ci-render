@@ -1,0 +1,86 @@
+$ErrorActionPreference = 'Continue'
+New-Item -ItemType Directory -Force out | Out-Null
+$exe = Get-ChildItem openspace_pkg -Recurse -Filter OpenSpace.exe | Select-Object -First 1
+$root = $exe.Directory.Parent.FullName
+"EXE: $($exe.FullName) ROOT: $root" | Tee-Object out/result.txt
+Copy-Item mesa_pkg/x64/*.dll $exe.Directory.FullName -Force
+pip install --quiet openspace-api 2>&1 | Select-Object -Last 2
+# discover asset paths
+Get-ChildItem (Join-Path $root 'data/assets') -Recurse -Filter *.asset |
+  Where-Object { $_.FullName -match 'milkyway|base_blank|earth\\earth|digitaluniverse' } |
+  ForEach-Object { $_.FullName.Substring((Join-Path $root 'data/assets').Length+1) } |
+  Tee-Object out/assets-found.txt
+$mw = Get-ChildItem (Join-Path $root 'data/assets/scene/milkyway') -Filter *.asset -ErrorAction SilentlyContinue |
+  Where-Object { $_.Name -notmatch 'constellation' } | Select-Object -First 1
+$mwAsset = if ($mw) { 'scene/milkyway/' + $mw.BaseName } else { $null }
+"MW asset: $mwAsset" | Tee-Object -Append out/result.txt
+Get-ChildItem (Join-Path $root 'data/assets/scene/solarsystem') -Recurse -Filter *.asset | ForEach-Object { $_.FullName.Substring((Join-Path $root 'data/assets').Length+1) } | Tee-Object out/solarsystem-assets.txt
+Copy-Item (Join-Path $root 'data/assets/scene/solarsystem/planets/earth/globe.asset') out/earth-globe.asset -Force -ErrorAction SilentlyContinue
+$extra=@()
+foreach($n in @('scene/solarsystem/sun/sun','scene/solarsystem/planets/jupiter/jupiter','scene/solarsystem/planets/saturn/saturn','scene/solarsystem/planets/mars/mars','scene/solarsystem/planets/venus/venus')){
+  if(Test-Path (Join-Path $root ("data/assets/"+$n+".asset"))){$extra+=$n}}
+"extra assets: $extra" | Tee-Object -Append out/result.txt
+$assets = @('scene/solarsystem/planets/earth/earth','scene/solarsystem/planets/earth/layers/default_layers','scene/solarsystem/planets/earth/layers/colorlayers/blue_marble','scene/milkyway/milkyway/volume','scene/digitaluniverse/milkyway','scene/digitaluniverse/stars') + $extra
+$profile = [ordered]@{
+  assets = $assets
+  camera = @{ altitude=17000000.0; anchor='Earth'; latitude=20.0; longitude=0.0; type='goToGeo' }
+  delta_times = @(1.0,60.0,3600.0,86400.0)
+  mark_nodes = @('Earth','Sun')
+  meta = @{ author='isotopeai'; description='Minimal Earth+MilkyWay CI'; license='MIT'; name='Minimal'; version='1.0' }
+  properties = @()
+  time = @{ is_paused=$true; type='relative'; value='-1d' }
+  version = @{ major=1; minor=5 }
+}
+$profile | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $root 'data/profiles/minimal.profile')
+Copy-Item (Join-Path $root 'data/profiles/minimal.profile') out/minimal.profile -Force
+# cfg: disable ALL web modules properly + version check
+$cfg = Get-Content (Join-Path $root 'openspace.cfg') -Raw
+$cfg = $cfg -replace 'WebGui = \{', 'WebGui = { Enabled = false,'
+$cfg = $cfg -replace 'CefWebGui = \{[^}]*Enabled = true','CefWebGui = { Enabled = false'
+$cfg = $cfg -replace 'WebBrowser = \{\s*Enabled = true','WebBrowser = { Enabled = false'
+$cfg = $cfg -replace 'VersionCheckUrl = "[^"]*"','VersionCheckUrl = ""'
+$cfg = $cfg -replace 'UseMultithreadedInitialization = true','UseMultithreadedInitialization = false'
+Get-ChildItem (Join-Path $root 'config') | Select Name | Out-File out/config-list.txt
+Copy-Item (Join-Path $root 'config/default.json') out/sgct-default.json -Force -ErrorAction SilentlyContinue
+python -c "import json,sys; p=sys.argv[1]; d=json.load(open(p)); s=json.dumps(d); s=s.replace('1280','1920').replace('720','1080').replace('682','1920').replace('384','1080'); open(sys.argv[2],'w').write(s); print(s[:2000])" (Join-Path $root 'config/default.json') (Join-Path $root 'config/full.json') | Tee-Object out/sgct-full.txt
+$cfg = $cfg -replace 'default\.json','full.json'
+$cfg = $cfg -replace 'ShowLogMessages = true','ShowLogMessages = false'
+$cfg = $cfg -replace 'ShowMessage = true','ShowMessage = false'
+Set-Content (Join-Path $root 'openspace.cfg') $cfg
+Copy-Item (Join-Path $root 'openspace.cfg') out/openspace.cfg -Force
+$cap = Start-Job -ScriptBlock {
+    Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+    New-Item -ItemType Directory -Force out/desktop | Out-Null
+    $i=0
+    while ($true) {
+      try {
+        $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds
+        $bmp=New-Object Drawing.Bitmap $b.Width,$b.Height
+        $g=[Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size)
+        $bmp.Save((Join-Path (Get-Location) ("out/desktop/{0:D3}.png" -f $i)),[Drawing.Imaging.ImageFormat]::Png)
+        $g.Dispose(); $bmp.Dispose()
+      } catch {}
+      $i++; Start-Sleep -Seconds 20
+    }
+  }
+$p = Start-Process $exe.FullName -ArgumentList @('-b','-p','minimal') -WorkingDirectory $root -RedirectStandardOutput out/run-out.txt -RedirectStandardError out/run-err.txt -PassThru -NoNewWindow
+$deadline = (Get-Date).AddMinutes(10); $up = $false
+while ((Get-Date) -lt $deadline -and -not $p.HasExited) {
+  Start-Sleep -Seconds 20
+  try { $c = New-Object Net.Sockets.TcpClient; $c.Connect('127.0.0.1',4681); $c.Close(); $up=$true; "API up" | Tee-Object -Append out/result.txt } catch {}
+  "wait exited=$($p.HasExited) cpu=$($p.CPU) wsMB=$([int]($p.WorkingSet64/1MB))" | Tee-Object -Append out/result.txt
+  if ($up) { break }
+}
+if ($up) {
+  Start-Sleep -Seconds 240
+  python drive2.py 2>&1 | Tee-Object out/drive-stdout.txt
+  "drive exit: $LASTEXITCODE" | Tee-Object -Append out/result.txt
+} else { "API NEVER UP exited=$($p.HasExited)" | Tee-Object -Append out/result.txt }
+Stop-Job $cap -ErrorAction SilentlyContinue; Remove-Job $cap -Force -ErrorAction SilentlyContinue
+Start-Sleep -Seconds 5
+if (-not $p.HasExited) { $p.Kill() }
+Copy-Item (Join-Path $root 'logs') out/oslog -Recurse -Force -ErrorAction SilentlyContinue
+Copy-Item (Join-Path $root 'user/screenshots') out/screenshots -Recurse -Force -ErrorAction SilentlyContinue
+Copy-Item (Join-Path $root 'screenshots') out/screenshots2 -Recurse -Force -ErrorAction SilentlyContinue
+Get-ChildItem out -Recurse | Select FullName,Length | Out-File out/tree.txt
+exit 0
