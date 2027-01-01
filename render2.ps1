@@ -29,3 +29,5 @@ Get-ChildItem $root -Recurse -Include *.png,*.jpg -ErrorAction SilentlyContinue 
 Copy-Item (Join-Path $root 'user/screenshots') out/screenshots -Recurse -Force -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $root 'screenshots') out/screenshots2 -Recurse -Force -ErrorAction SilentlyContinue
 Get-ChildItem out -Recurse | Select FullName,Length | Out-File out/tree.txt
+
+exit 0
