@@ -317,7 +317,7 @@ clm=cl.data.materials[0]; clm.blend_method='BLEND'
 nt=clm.node_tree; b=nt.nodes['Principled BSDF']
 texn=[n for n in nt.nodes if n.type=='TEX_IMAGE'][0]
 nt.links.new(texn.outputs['Color'],b.inputs['Alpha']); b.inputs['Alpha'].default_value=0.75
-atm=sph('Atmosphere',(EX,0,26),25.6,mat('atm',(0.30,0.55,1.0),1,alpha=0.16,emit=(0.30,0.55,1.0),emit_s=0.9),seg=48)
+atm=sph('Atmosphere',(EX,0,26),25.6,mat('atm',(0.30,0.55,1.0),1,alpha=0.07,emit=(0.30,0.55,1.0),emit_s=0.55),seg=48)
 atm.data.materials[0].blend_method='BLEND'
 # Sun corona shell + asteroid belt + planet labels
 cor=sph('Corona',(OX,0,OZ),21,mat('corona',(1.0,0.62,0.20),1,alpha=0.09,emit=(1.0,0.58,0.16),emit_s=1.1),seg=40)
