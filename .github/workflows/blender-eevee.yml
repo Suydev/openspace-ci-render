@@ -1,0 +1,36 @@
+name: blender-eevee-tennis
+on: workflow_dispatch
+jobs:
+  render:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Blender + Mesa
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://download.blender.org/release/Blender4.5/blender-4.5.3-windows-x64.zip -OutFile blender.zip
+          Expand-Archive blender.zip -DestinationPath blender
+          Invoke-WebRequest https://github.com/pal1000/mesa-dist-win/releases/download/26.3.1/mesa3d-26.3.1-release-msvc.7z -OutFile mesa.7z
+          7z x mesa.7z -omesa | Out-Null
+          $b = Get-ChildItem blender -Recurse -Filter blender.exe | Select-Object -First 1
+          Copy-Item mesa\x64\opengl32.dll $b.DirectoryName -Force
+          Copy-Item mesa\x64\libgallium_wgl.dll $b.DirectoryName -Force
+          "BLENDER=$($b.FullName)" | Out-File $env:GITHUB_ENV -Append
+      - name: Build scene + render Eevee animation
+        shell: pwsh
+        env:
+          GALLIUM_DRIVER: llvmpipe
+          TENNIS_ROOT: ${{ github.workspace }}\tennis
+          TENNIS_TEX: ${{ github.workspace }}\tennis\textures
+          TENNIS_OUT: ${{ github.workspace }}\tennis\out
+        run: |
+          New-Item -ItemType Directory -Force tennis\out\frames | Out-Null
+          & $env:BLENDER -b --python tennis\build3d.py -- none
+          & $env:BLENDER -b tennis\out\scene-v5.blend --python tennis\render_eevee.py
+          Get-ChildItem tennis\out\frames | Measure-Object | Select-Object Count
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tennis-frames
+          path: tennis/out/frames
+          retention-days: 14
