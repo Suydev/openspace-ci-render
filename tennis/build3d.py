@@ -155,7 +155,7 @@ for i in range(26):  # palms around lake
 label('DUBAI - BURJ KHALIFA 828m',(DX,-62,3),3.4,(1,0.85,0.3))
 # ---------- STAGE 4 Earth x=330 ----------
 EX=330
-earth=sph('Earth',(EX,0,26),24,texmat('earth',f"{TEX}/earth-day.jpg" if os.path.exists(f"{TEX}/earth-day.jpg") else f"{ROOT}/assets-space/earth-9plus/textures/earth-day-8192.jpg",emit_s=0.30,rough=0.55),seg=64)
+earth=sph('Earth',(EX,0,26),24,texmat('earth',f"{TEX}/earth-day.jpg" if os.path.exists(f"{TEX}/earth-day.jpg") else f"{ROOT}/assets-space/earth-9plus/textures/earth-day-8192.jpg",emit_s=0.55,rough=0.55),seg=64)
 moon=sph('Moon',(EX+38,-26,12),6.5,texmat('moon',f"{TEX}/moon-8k.jpg"),seg=40)
 label('EARTH 12,742 km',(EX,-36,2),3.6,(0.6,0.85,1))
 # ---------- STAGE 5 rotating solar system x=500 ----------
@@ -214,6 +214,13 @@ gal.instance_type='VERTS'
 _star=sph('StarInst',(0,0,0),0.42,mat('starinst',(0.85,0.80,0.70),1,emit=(0.95,0.85,0.65),emit_s=1.1),seg=8); _star.parent=gal
 gm=mat('galmat',(1,0.9,0.75),1,emit=(1,0.88,0.70),emit_s=1.6); gal.data.materials.append(gm)
 # incline baked into verts below
+verts2=[]
+for i in range(5000):
+    arm=i%2; t=0.45+0.55*random.random(); ang=arm*math.pi+t*4.4+random.gauss(0,0.30)
+    rad=4+t*78; verts2.append((GX+rad*math.cos(ang),rad*math.sin(ang)*0.55,GZ+rad*math.sin(ang)*0.34+random.gauss(0,1.2)))
+me2=bpy.data.meshes.new('galaxyblue'); me2.from_pydata(verts2,[],[]); me2.update()
+gal2=bpy.data.objects.new('MilkyWayBlue',me2); sc.collection.objects.link(gal2); gal2.instance_type='VERTS'
+_star3=sph('StarInst3',(0,0,0),0.38,mat('starinst3',(0.55,0.70,1.0),1,emit=(0.45,0.62,1.0),emit_s=1.2),seg=8); _star3.parent=gal2
 label('MILKY WAY 100,000 light-years',(GX,-92,4),4.6,(0.75,0.85,1))
 # background star points everywhere
 verts=[(random.uniform(-80,1120),random.uniform(-260,260),random.uniform(-40,240)) for _ in range(2500)]
